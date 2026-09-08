@@ -1,0 +1,114 @@
+---
+# -----------------------------------------------------------
+# nspawn role — default variables
+# -----------------------------------------------------------
+
+# Container identity
+nspawn_name: debian-container
+
+# Where rootfs images live (systemd default)
+nspawn_base_path: /var/lib/machines
+
+# Debian release to bootstrap
+nspawn_release: bookworm
+
+# APT mirror used by debootstrap
+nspawn_mirror: http://deb.debian.org/debian
+
+# Packages installed inside the container after bootstrap
+nspawn_packages:
+  - systemd
+  - dbus
+  - openssh-server
+  - python3
+  - locales
+
+# Initial root password (change immediately or use SSH keys)
+nspawn_root_password: changeme
+
+# ---- Networking ----
+
+# Network mode:  veth  | host  | bridge
+#   veth   — private veth pair, NAT'd through the host
+#   host   — share the host network namespace
+#   bridge — attach the veth to a bridge (created automatically)
+nspawn_network: veth
+
+# ---- Bridge settings (bridge mode) ----
+# An internal bridge is created automatically — does NOT touch the host NIC
+
+# Bridge interface name
+nspawn_bridge: br0
+
+# Bridge gateway address (host side — the containers use this as their gateway)
+nspawn_bridge_address: "192.168.100.1/24"
+
+# Bridge subnet (used for UFW and NAT masquerade rules)
+nspawn_bridge_subnet: "192.168.100.0/24"
+
+# Host physical interface for outbound NAT (check with: ip route | grep default)
+nspawn_host_interface: enp1s0
+
+# ---- Host-side NAT settings (veth mode) ----
+
+# Enable IP forwarding on the host (required for NAT)
+nspawn_ip_forward: true
+
+# Subnet for container veth interfaces
+nspawn_nat_subnet: "192.168.163.0/24"
+
+# Gateway address on the host side of the veth
+nspawn_nat_gateway: "192.168.163.1"
+
+# DNS servers pushed to containers via networkd
+nspawn_nat_dns:
+  - "1.1.1.1"
+  - "8.8.8.8"
+
+# Enable IPMasquerade on the host network file
+nspawn_nat_masquerade: true
+
+# ---- Container-side static IP (veth or bridge mode) ----
+# Leave nspawn_static_ip empty to use DHCP inside the container
+
+# Static IP with CIDR prefix (e.g. "192.168.163.10/24")
+nspawn_static_ip: ""
+
+# Gateway for the container (e.g. "192.168.163.1")
+nspawn_static_gateway: ""
+
+# DNS servers inside the container
+nspawn_static_dns:
+  - "1.1.1.1"
+  - "8.8.8.8"
+
+# ---- Bind mounts ----
+# List of dicts: [{src: /host/path, dest: /container/path, ro: false}]
+nspawn_bind_mounts: []
+
+# ---- Capabilities & limits ----
+nspawn_capabilities: []
+# e.g. [CAP_NET_ADMIN, CAP_SYS_PTRACE]
+
+# ---- Environment variables passed into the container ----
+nspawn_environment: {}
+# e.g. {LANG: en_US.UTF-8}
+
+# ---- Service control ----
+# Boot the full init system inside the container
+nspawn_boot: true
+
+# Enable the systemd unit so the container starts on host boot
+nspawn_enable: true
+
+# Start the container immediately after provisioning
+nspawn_start: true
+
+# ---- Tailscale (optional) ----
+# Set an auth key to auto-install and connect Tailscale inside the container
+# Generate at: https://login.tailscale.com/admin/settings/keys
+nspawn_tailscale_authkey: ""
+
+# Extra arguments passed to 'tailscale up' inside the container
+# e.g., "--netfilter-mode=off --ssh"
+nspawn_tailscale_extra_args: ""

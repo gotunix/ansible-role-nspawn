@@ -1,0 +1,42 @@
+---
+# Example: Bridged container with static IP
+#
+# The role will automatically:
+#   1. Create the bridge (br0)
+#   2. Attach the host NIC (eth0) to the bridge
+#   3. Configure the bridge IP via DHCP or static
+#   4. Bootstrap and start the container on the bridge
+#   5. Assign a static IP to the container
+#
+# Usage:
+#   ansible-playbook site.yaml -i inventory.ini -e @examples/nat-static.yaml
+
+nspawn_name: vsrv01-c01
+nspawn_release: bookworm
+
+# Bridge mode
+nspawn_network: bridge
+nspawn_bridge: br0
+nspawn_bridge_uplink: eth0       # host NIC to attach — check `ip link` on your host
+nspawn_bridge_dhcp: true         # bridge gets IP via DHCP from the LAN
+
+# Static IP inside the container
+nspawn_static_ip: "192.168.1.50/24"
+nspawn_static_gateway: "192.168.1.1"
+nspawn_static_dns:
+  - "1.1.1.1"
+  - "8.8.8.8"
+
+# Packages
+nspawn_packages:
+  - systemd
+  - dbus
+  - openssh-server
+  - python3
+  - curl
+
+nspawn_root_password: changeme
+
+nspawn_boot: true
+nspawn_enable: true
+nspawn_start: true

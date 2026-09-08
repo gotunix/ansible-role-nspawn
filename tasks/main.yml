@@ -1,0 +1,29 @@
+---
+# nspawn role — task orchestrator
+
+- name: Install nspawn prerequisites
+  ansible.builtin.include_tasks: install.yml
+
+- name: Set up host-side NAT networking
+  ansible.builtin.include_tasks: networking.yml
+  when: nspawn_network == 'veth'
+
+- name: Set up host-side bridge networking
+  ansible.builtin.include_tasks: networking-bridge.yml
+  when: nspawn_network == 'bridge'
+
+- name: Apply pending networking changes before container setup
+  ansible.builtin.meta: flush_handlers
+
+- name: Bootstrap container rootfs
+  ansible.builtin.include_tasks: bootstrap.yml
+
+- name: Configure container
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Set up nspawn service
+  ansible.builtin.include_tasks: service.yml
+
+- name: Install and connect Tailscale inside the container
+  ansible.builtin.include_tasks: tailscale.yml
+  when: nspawn_tailscale_authkey | length > 0

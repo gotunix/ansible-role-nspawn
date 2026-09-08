@@ -1,0 +1,73 @@
+---
+# Install and connect Tailscale inside a running container
+# Runs after the container is started — requires a booted init system
+
+- name: Check if Tailscale is already installed in container
+  ansible.builtin.stat:
+    path: "{{ nspawn_base_path }}/{{ nspawn_name }}/usr/bin/tailscale"
+  register: nspawn_ts_check
+
+- name: Install Tailscale inside the container
+  when: not nspawn_ts_check.stat.exists
+  block:
+    - name: Install prerequisites inside the container
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run -M {{ nspawn_name }} --wait --pipe
+          /usr/bin/apt-get install -y curl gnupg apt-transport-https
+      changed_when: true
+
+    - name: Add Tailscale GPG key inside the container
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run -M {{ nspawn_name }} --wait --pipe
+          /bin/bash -c "curl -fsSL https://pkgs.tailscale.com/stable/debian/{{ nspawn_release }}.noarmor.gpg
+          -o /usr/share/keyrings/tailscale-archive-keyring.gpg"
+      changed_when: true
+
+    - name: Add Tailscale apt repo inside the container
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run -M {{ nspawn_name }} --wait --pipe
+          /bin/bash -c "echo 'deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg]
+          https://pkgs.tailscale.com/stable/debian {{ nspawn_release }} main'
+          > /etc/apt/sources.list.d/tailscale.list"
+      changed_when: true
+
+    - name: Update apt and install Tailscale inside the container
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run -M {{ nspawn_name }} --wait --pipe
+          /bin/bash -c "apt-get update -qq && apt-get install -y tailscale"
+      changed_when: true
+
+    - name: Enable and start tailscaled inside the container
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run -M {{ nspawn_name }} --wait --pipe
+          /usr/bin/systemctl enable --now tailscaled
+      changed_when: true
+
+    - name: Wait for tailscaled to be ready
+      ansible.builtin.command:
+        cmd: >-
+          systemd-run -M {{ nspawn_name }} --wait --pipe
+          /usr/bin/tailscale status
+      register: nspawn_ts_ready
+      until: nspawn_ts_ready.rc == 0 or 'Logged out' in (nspawn_ts_ready.stderr | default(''))
+      retries: 10
+      delay: 2
+      changed_when: false
+      failed_when: false
+
+- name: Connect container to tailnet
+  ansible.builtin.command:
+    cmd: >-
+      systemd-run -M {{ nspawn_name }} --wait --pipe
+      /usr/bin/tailscale up
+      --authkey={{ nspawn_tailscale_authkey }}
+      --hostname={{ nspawn_name }}
+      {{ nspawn_tailscale_extra_args }}
+  when: not nspawn_ts_check.stat.exists
+  changed_when: true
+  no_log: true

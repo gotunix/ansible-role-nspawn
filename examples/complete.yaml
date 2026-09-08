@@ -1,0 +1,54 @@
+---
+# Example: Complete nspawn container with all available options
+#
+# Usage:
+#   ansible-playbook site.yaml -i inventory.ini -e @examples/complete.yaml
+
+# ---- Identity ----
+nspawn_name: mycontainer
+nspawn_release: bookworm
+nspawn_mirror: http://deb.debian.org/debian
+
+# ---- Networking ----
+# Bridge mode — internal bridge, does not touch host NIC
+nspawn_network: bridge
+nspawn_bridge: br0
+nspawn_bridge_address: "192.168.100.1/24"
+
+# Static IP inside the container
+nspawn_static_ip: "192.168.100.10/24"
+nspawn_static_gateway: "192.168.100.1"
+nspawn_static_dns:
+  - "1.1.1.1"
+  - "8.8.8.8"
+
+# ---- Packages ----
+nspawn_packages:
+  - systemd
+  - dbus
+  - openssh-server
+  - curl
+  - vim
+  - htop
+
+# ---- Auth ----
+nspawn_root_password: changeme    # use ansible-vault!
+
+# ---- Bind mounts ----
+nspawn_bind_mounts:
+  - { src: /srv/data, dest: /data, ro: false }
+  - { src: /var/log/containers/mycontainer, dest: /var/log, ro: false }
+
+# ---- Capabilities ----
+nspawn_capabilities:
+  - CAP_NET_ADMIN
+
+# ---- Environment ----
+nspawn_environment:
+  LANG: en_US.UTF-8
+  TZ: America/New_York
+
+# ---- Service ----
+nspawn_boot: true                 # boot full init inside container
+nspawn_enable: true               # start on host boot
+nspawn_start: true                # start immediately after provisioning

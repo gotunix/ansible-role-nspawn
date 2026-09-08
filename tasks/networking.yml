@@ -1,0 +1,24 @@
+---
+# Host-side networking — IP forwarding, networkd zone, and NAT masquerade
+
+- name: Enable IP forwarding (sysctl)
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+  when: nspawn_ip_forward
+
+- name: Ensure systemd-networkd is enabled on the host
+  ansible.builtin.systemd:
+    name: systemd-networkd
+    enabled: true
+    state: started
+
+- name: Deploy networkd config for container NAT zone
+  ansible.builtin.template:
+    src: nspawn-nat.network.j2
+    dest: "/etc/systemd/network/80-nspawn-nat.network"
+    mode: "0644"
+  notify: Restart systemd-networkd

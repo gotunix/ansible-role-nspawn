@@ -1,0 +1,99 @@
+---
+# Host-side networking — create an internal bridge for containers
+# This does NOT touch the host's physical NIC — safe over SSH
+
+- name: Enable IP forwarding (sysctl)
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+  when: nspawn_ip_forward
+
+- name: Ensure systemd-networkd is enabled on the host
+  ansible.builtin.systemd:
+    name: systemd-networkd
+    enabled: true
+    state: started
+
+- name: Deploy bridge netdev
+  ansible.builtin.template:
+    src: bridge.netdev.j2
+    dest: "/etc/systemd/network/50-{{ nspawn_bridge }}.netdev"
+    mode: "0644"
+  register: nspawn_bridge_netdev
+
+- name: Deploy bridge network config
+  ansible.builtin.template:
+    src: bridge.network.j2
+    dest: "/etc/systemd/network/50-{{ nspawn_bridge }}.network"
+    mode: "0644"
+  register: nspawn_bridge_network
+
+- name: Check if bridge exists
+  ansible.builtin.command:
+    cmd: "ip link show {{ nspawn_bridge }}"
+  register: nspawn_bridge_check
+  changed_when: false
+  failed_when: false
+
+- name: Reload networkd to create bridge
+  ansible.builtin.command:
+    cmd: networkctl reload
+  when: >-
+    nspawn_bridge_check.rc != 0 or
+    nspawn_bridge_netdev.changed or
+    nspawn_bridge_network.changed
+  changed_when: true
+
+- name: Wait for bridge to appear
+  ansible.builtin.command:
+    cmd: "ip link show {{ nspawn_bridge }}"
+  register: nspawn_bridge_wait
+  until: nspawn_bridge_wait.rc == 0
+  retries: 10
+  delay: 2
+  changed_when: false
+
+# ---- UFW firewall rules for container traffic ----
+
+- name: Check if UFW is active
+  ansible.builtin.command:
+    cmd: ufw status
+  register: nspawn_ufw_status
+  changed_when: false
+  failed_when: false
+
+- name: Allow forwarding from bridge to host interface
+  ansible.builtin.command:
+    cmd: "ufw route allow in on {{ nspawn_bridge }} out on {{ nspawn_host_interface }}"
+  when:
+    - nspawn_ufw_status.rc == 0
+    - "'active' in nspawn_ufw_status.stdout"
+  register: nspawn_ufw_out
+  changed_when: "'Rule added' in nspawn_ufw_out.stdout | default('')"
+
+- name: Allow return traffic from host interface to bridge
+  ansible.builtin.command:
+    cmd: "ufw route allow in on {{ nspawn_host_interface }} out on {{ nspawn_bridge }}"
+  when:
+    - nspawn_ufw_status.rc == 0
+    - "'active' in nspawn_ufw_status.stdout"
+  register: nspawn_ufw_in
+  changed_when: "'Rule added' in nspawn_ufw_in.stdout | default('')"
+
+- name: Add NAT masquerade to UFW before.rules
+  ansible.builtin.blockinfile:
+    path: /etc/ufw/before.rules
+    insertbefore: "^\\*filter"
+    marker: "# {mark} ANSIBLE MANAGED — nspawn NAT"
+    block: |
+      *nat
+      :POSTROUTING ACCEPT [0:0]
+      -A POSTROUTING -s {{ nspawn_bridge_subnet }} -o {{ nspawn_host_interface }} -j MASQUERADE
+      COMMIT
+  when:
+    - nspawn_ufw_status.rc == 0
+    - "'active' in nspawn_ufw_status.stdout"
+  notify: Reload UFW

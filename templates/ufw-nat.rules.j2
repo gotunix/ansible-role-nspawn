@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# NAT masquerade for nspawn containers on {{ nspawn_bridge }}
+
+*nat
+:POSTROUTING ACCEPT [0:0]
+-A POSTROUTING -s {{ nspawn_bridge_subnet }} -o {{ nspawn_host_interface }} -j MASQUERADE
+COMMIT

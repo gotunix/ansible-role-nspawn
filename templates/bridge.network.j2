@@ -1,0 +1,11 @@
+# {{ ansible_managed }}
+# Internal bridge network — {{ nspawn_bridge }}
+# Gateway for nspawn containers — does NOT touch the host physical NIC
+
+[Match]
+Name={{ nspawn_bridge }}
+
+[Network]
+Address={{ nspawn_bridge_address }}
+IPForward=yes
+IPMasquerade=both

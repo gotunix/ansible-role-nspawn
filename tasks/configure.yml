@@ -1,0 +1,89 @@
+---
+# Configure the container rootfs (hostname, DNS, root password, packages)
+
+- name: Set container hostname
+  ansible.builtin.copy:
+    content: "{{ nspawn_name }}\n"
+    dest: "{{ nspawn_base_path }}/{{ nspawn_name }}/etc/hostname"
+    mode: "0644"
+
+- name: Configure /etc/hosts
+  ansible.builtin.copy:
+    content: |
+      127.0.0.1   localhost
+      127.0.1.1   {{ nspawn_name }}
+    dest: "{{ nspawn_base_path }}/{{ nspawn_name }}/etc/hosts"
+    mode: "0644"
+
+- name: Copy host resolv.conf into container
+  ansible.builtin.copy:
+    src: /etc/resolv.conf
+    dest: "{{ nspawn_base_path }}/{{ nspawn_name }}/etc/resolv.conf"
+    remote_src: true
+    mode: "0644"
+
+- name: Set root password inside the container
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo 'root:{{ nspawn_root_password }}' | chroot {{ nspawn_base_path }}/{{ nspawn_name }} chpasswd
+  changed_when: true
+  no_log: true
+
+- name: Install extra packages inside the container
+  ansible.builtin.command:
+    cmd: >-
+      chroot {{ nspawn_base_path }}/{{ nspawn_name }}
+      apt-get install -y {{ nspawn_packages | join(' ') }}
+  register: nspawn_pkg_install
+  changed_when: "'newly installed' in nspawn_pkg_install.stdout"
+  when: nspawn_packages | length > 0
+
+- name: Generate locale inside the container
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      echo "en_US.UTF-8 UTF-8" > {{ nspawn_base_path }}/{{ nspawn_name }}/etc/locale.gen
+      chroot {{ nspawn_base_path }}/{{ nspawn_name }} locale-gen
+      chroot {{ nspawn_base_path }}/{{ nspawn_name }} update-locale LANG=en_US.UTF-8
+  changed_when: true
+
+- name: Enable systemd-networkd inside the container
+  ansible.builtin.command:
+    cmd: >-
+      chroot {{ nspawn_base_path }}/{{ nspawn_name }}
+      systemctl enable systemd-networkd
+  changed_when: true
+
+- name: Enable systemd-resolved inside the container (if available)
+  ansible.builtin.command:
+    cmd: >-
+      chroot {{ nspawn_base_path }}/{{ nspawn_name }}
+      systemctl enable systemd-resolved
+  changed_when: true
+  failed_when: false
+
+- name: Deploy static IP config inside the container
+  ansible.builtin.template:
+    src: container-static.network.j2
+    dest: "{{ nspawn_base_path }}/{{ nspawn_name }}/etc/systemd/network/10-static.network"
+    mode: "0644"
+  when: nspawn_static_ip | length > 0
+
+- name: Enable SSH root login with password in the container
+  ansible.builtin.shell:
+    cmd: |
+      set -o pipefail
+      sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' \
+        {{ nspawn_base_path }}/{{ nspawn_name }}/etc/ssh/sshd_config
+      sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' \
+        {{ nspawn_base_path }}/{{ nspawn_name }}/etc/ssh/sshd_config
+  changed_when: true
+
+- name: Enable sshd inside the container
+  ansible.builtin.command:
+    cmd: >-
+      chroot {{ nspawn_base_path }}/{{ nspawn_name }}
+      systemctl enable ssh
+  changed_when: true
+  failed_when: false

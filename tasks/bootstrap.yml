@@ -1,0 +1,20 @@
+---
+# Bootstrap a Debian rootfs with debootstrap (idempotent — skips if exists)
+
+- name: Check if container rootfs already exists
+  ansible.builtin.stat:
+    path: "{{ nspawn_base_path }}/{{ nspawn_name }}/etc"
+  register: _nspawn_rootfs
+
+- name: Bootstrap Debian rootfs via debootstrap
+  ansible.builtin.command:
+    cmd: >-
+      debootstrap
+      --include=systemd,dbus
+      {{ nspawn_release }}
+      {{ nspawn_base_path }}/{{ nspawn_name }}
+      {{ nspawn_mirror }}
+    creates: "{{ nspawn_base_path }}/{{ nspawn_name }}/etc/os-release"
+  when: not _nspawn_rootfs.stat.exists
+  register: nspawn_debootstrap_result
+  changed_when: nspawn_debootstrap_result.rc == 0

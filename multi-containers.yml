@@ -1,0 +1,49 @@
+---
+# multi-containers.yml — Example: spin up multiple containers on the same host
+#
+# Usage:
+#   ansible-playbook -i inventory.ini multi-containers.yml
+
+- name: Provision multiple nspawn containers
+  hosts: nspawn_hosts
+  become: true
+
+  tasks:
+    - name: Create containers
+      ansible.builtin.include_role:
+        name: nspawn
+      vars:
+        nspawn_name: "{{ item.name }}"
+        nspawn_release: "{{ item.release | default('bookworm') }}"
+        nspawn_packages: "{{ item.packages | default(['systemd', 'dbus', 'openssh-server']) }}"
+        nspawn_network: "{{ item.network | default('veth') }}"
+        nspawn_root_password: "{{ item.root_password | default('changeme') }}"
+        nspawn_bind_mounts: "{{ item.bind_mounts | default([]) }}"
+      loop:
+        - name: webserver
+          packages:
+            - systemd
+            - dbus
+            - nginx
+            - openssh-server
+
+        - name: database
+          packages:
+            - systemd
+            - dbus
+            - postgresql
+            - openssh-server
+          bind_mounts:
+            - src: /srv/pgdata
+              dest: /var/lib/postgresql
+              ro: false
+
+        - name: devbox
+          release: trixie
+          packages:
+            - systemd
+            - dbus
+            - build-essential
+            - git
+            - vim
+            - openssh-server

@@ -1,0 +1,14 @@
+# {{ ansible_managed }}
+# Container-side networkd config — static IP
+
+[Match]
+Name=host0
+
+[Network]
+Address={{ nspawn_static_ip }}
+{% if nspawn_static_gateway | length > 0 %}
+Gateway={{ nspawn_static_gateway }}
+{% endif %}
+{% for dns in nspawn_static_dns | default([]) %}
+DNS={{ dns }}
+{% endfor %}

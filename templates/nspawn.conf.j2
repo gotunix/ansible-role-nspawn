@@ -1,0 +1,32 @@
+# {{ ansible_managed }}
+# systemd-nspawn container configuration for {{ nspawn_name }}
+# See man:systemd.nspawn(5)
+
+[Exec]
+Boot={{ 'yes' if nspawn_boot else 'no' }}
+{% if nspawn_capabilities %}
+Capability={{ nspawn_capabilities | join(' ') }}
+{% endif %}
+{% for key, value in nspawn_environment.items() %}
+Environment={{ key }}={{ value }}
+{% endfor %}
+
+[Files]
+{% for mount in nspawn_bind_mounts %}
+{% if mount.ro | default(false) %}
+BindReadOnly={{ mount.src }}:{{ mount.dest }}
+{% else %}
+Bind={{ mount.src }}:{{ mount.dest }}
+{% endif %}
+{% endfor %}
+
+[Network]
+{% if nspawn_network == 'host' %}
+Private=no
+{% elif nspawn_network == 'bridge' %}
+Bridge={{ nspawn_bridge }}
+{% else %}
+{# veth — default private networking with NAT #}
+Private=yes
+VirtualEthernet=yes
+{% endif %}

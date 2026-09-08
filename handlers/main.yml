@@ -1,0 +1,19 @@
+---
+# Handlers for the nspawn role
+
+- name: Restart nspawn container
+  ansible.builtin.systemd:
+    name: "systemd-nspawn@{{ nspawn_name }}"
+    state: restarted
+    daemon_reload: true
+  when: nspawn_start
+
+- name: Restart systemd-networkd
+  ansible.builtin.systemd:
+    name: systemd-networkd
+    state: restarted
+
+- name: Reload UFW
+  ansible.builtin.command:
+    cmd: ufw reload
+  changed_when: true

@@ -1,0 +1,23 @@
+# {{ ansible_managed }}
+# systemd-networkd config for nspawn container NAT zone
+# Matches the host side of veth interfaces created by systemd-nspawn
+
+[Match]
+Name=ve-*
+
+[Network]
+Address={{ nspawn_nat_gateway }}/{{ nspawn_nat_subnet | ansible.utils.ipaddr('prefix') }}
+{% for dns in nspawn_nat_dns %}
+DNS={{ dns }}
+{% endfor %}
+{% if nspawn_nat_masquerade %}
+IPMasquerade=both
+{% endif %}
+DHCPServer=yes
+
+[DHCPServer]
+PoolOffset=10
+PoolSize=200
+{% for dns in nspawn_nat_dns %}
+DNS={{ dns }}
+{% endfor %}

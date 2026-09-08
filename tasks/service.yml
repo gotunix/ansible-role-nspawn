@@ -1,0 +1,27 @@
+---
+# Template the .nspawn unit file and manage the container service
+
+- name: Ensure /etc/systemd/nspawn directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/nspawn
+    state: directory
+    mode: "0755"
+
+- name: Template nspawn unit configuration
+  ansible.builtin.template:
+    src: nspawn.conf.j2
+    dest: "/etc/systemd/nspawn/{{ nspawn_name }}.nspawn"
+    mode: "0644"
+  notify: Restart nspawn container
+
+- name: Enable nspawn container service
+  ansible.builtin.systemd:
+    name: "systemd-nspawn@{{ nspawn_name }}"
+    enabled: "{{ nspawn_enable }}"
+    daemon_reload: true
+
+- name: Start nspawn container
+  ansible.builtin.systemd:
+    name: "systemd-nspawn@{{ nspawn_name }}"
+    state: started
+  when: nspawn_start

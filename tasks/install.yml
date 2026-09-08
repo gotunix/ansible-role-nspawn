@@ -1,0 +1,21 @@
+---
+# Install host-side prerequisites for systemd-nspawn
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install nspawn and debootstrap packages
+  ansible.builtin.apt:
+    name:
+      - systemd-container
+      - debootstrap
+      - bridge-utils
+    state: present
+
+- name: Ensure machines directory exists
+  ansible.builtin.file:
+    path: "{{ nspawn_base_path }}"
+    state: directory
+    mode: "0755"
